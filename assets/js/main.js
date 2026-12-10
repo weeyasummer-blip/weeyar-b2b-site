@@ -428,6 +428,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Preserve an explicit inquiry intent without overwriting a buyer's message.
     const requestMessages = {
+      "Quote breakdown": "Please clarify the quotation scope for my selected product: product price, label and packaging costs, sample charges and international freight. Please also confirm the delivery terms and whether duties or import charges are included.\n\nProduct / format:\nDestination country / postal code:\nEstimated quantity (if known):",
       "Ingredients and samples": "I would like to review the current ingredient declaration and sample options. Please confirm available sample quantities, charges and shipping.\n\nTarget market / postal code:\nEstimated quantity:",
       "Private label and carton": "I would like to discuss my own label and the original carton artwork for this product. Please confirm the packaging scope, MOQ and available options.\n\nTarget market:\nEstimated quantity:",
       "Specifications and documents": "I would like to review the current product specification and available documents for my project.\n\nProduct / format:\nTarget market:\nEstimated quantity:\nDocuments needed:"
