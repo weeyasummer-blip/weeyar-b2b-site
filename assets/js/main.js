@@ -167,12 +167,51 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
+
+  // Funnel context contains public paths and fixed groups, never buyer-entered fields.
+  const publicPath = (value) => {
+    if (!value) return "";
+    try {
+      const url = new URL(value, location.origin);
+      return url.origin === location.origin && /^\/[a-z0-9\/-]*$/i.test(url.pathname)
+        ? url.pathname.slice(0, 180) : "";
+    } catch { return ""; }
+  };
+  const isContactPage = /^\/contact(?:\.html)?$/.test(location.pathname);
+  const funnelContext = (link) => {
+    const target = new URL(link ? link.href : location.href, location.href);
+    const currentQuery = new URLSearchParams(location.search);
+    const referrerPath = publicPath(document.referrer);
+    const savedEntry = storage.getItem("inquiry_entry_product") === (currentQuery.get("product") || "") ? storage.getItem("inquiry_entry_path") : "";
+    const entry = isContactPage
+      ? (referrerPath && !/^\/contact(?:\.html)?$/.test(referrerPath) ? referrerPath : savedEntry || "/contact")
+      : publicPath(location.href);
+    const category = (target.searchParams.get("category") || currentQuery.get("category") || (isContactPage && entry !== "/contact" ? storage.getItem("source_product_category") : "") || "").toLowerCase();
+    const selected = target.searchParams.get("product") || currentQuery.get("product") || "";
+    let group = "other";
+    if (/protein/.test(entry) || /Protein Essentials Powder|Clear Whey Protein Sachets/.test(selected)) group = "protein";
+    else if (category === "gummies" || /gumm/.test(entry)) group = "gummies";
+    else if (category === "liquid drops" || /liquid-drops|drops$/.test(entry)) group = "liquid_drops";
+    else if (category === "capsules" || /capsules|softgels/.test(entry)) group = "capsules";
+    else if (category === "powders" || /powder/.test(entry)) group = "powders";
+    else if (isContactPage && entry !== "/contact") group = storage.getItem("inquiry_product_group") || "other";
+    if (!["protein","gummies","liquid_drops","capsules","powders","other"].includes(group)) group = "other";
+    return { inquiry_entry_path: publicPath(entry) || "/contact", product_group: group };
+  };
+
   document.addEventListener("click", (event) => {
     const link = event.target.closest("a");
     if (!link || !window.gtag) return;
 
     const href = link.getAttribute("href") || "";
     const linkText = link.textContent.trim().replace(/\s+/g, " ").slice(0, 100);
+    const inquiryContext = funnelContext(link);
+    if (/(?:^|\/)contact(?:\.html)?(?:[?#]|$)/.test(href) && !isContactPage) {
+      storage.setItem("inquiry_entry_path", inquiryContext.inquiry_entry_path);
+      storage.setItem("inquiry_entry_product", new URL(link.href).searchParams.get("product") || "");
+      storage.setItem("inquiry_product_group", inquiryContext.product_group);
+    }
+
     const clickedPackaging = new URL(link.href, location.href).searchParams.get("packaging");
     if (link.classList.contains("pkg-button") && Object.prototype.hasOwnProperty.call(packagingNames, clickedPackaging)) {
       try { window.gtag("event", "packaging_inquiry_click", {
@@ -190,6 +229,7 @@ document.addEventListener("DOMContentLoaded", () => {
       });
     } else if (href.includes("wa.me/")) {
       window.gtag("event", "whatsapp_click", {
+        ...inquiryContext,
         contact_method: "whatsapp",
         link_text: linkText,
         page_path: window.location.pathname,
@@ -235,6 +275,7 @@ document.addEventListener("DOMContentLoaded", () => {
       href === "#quote"
     ) {
       window.gtag("event", "quote_click", {
+        ...inquiryContext,
         link_text: linkText,
         page_path: window.location.pathname,
       });
@@ -454,7 +495,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (inquiryStarted || !event.isTrusted || !event.target.matches("input:not([readonly]), textarea, select") || event.target.name === "website") return;
       inquiryStarted = true;
       try {
-        if (window.gtag) window.gtag("event", "inquiry_form_start", {
+        if (window.gtag) window.gtag("event", "inquiry_form_start", { ...funnelContext(),
           form_name: "contact_inquiry",
           page_path: window.location.pathname
         });
@@ -538,7 +579,7 @@ document.addEventListener("DOMContentLoaded", () => {
         status.textContent =
           "Thank you. Your inquiry has been sent successfully. We will contact you shortly.";
         try { if (window.gtag) {
-          window.gtag("event", "generate_lead", {
+          window.gtag("event", "generate_lead", { ...funnelContext(),
             form_name: "contact_inquiry",
               packaging_type: selectedPackaging ? packagingKey : "not_selected",
             product_category:
@@ -574,7 +615,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (referenceFileName)
           referenceFileName.textContent = "No file selected";
       } catch (error) {
-        try { if (window.gtag) window.gtag("event", "rfq_error", { form_name: "contact_inquiry", http_status: inquiryHttpStatus, error_kind: error && (error.name === "AbortError" || error.name === "TimeoutError") ? "timeout" : inquiryHttpStatus ? "response_not_confirmed" : "network_error" }); } catch {}
+        try { if (window.gtag) window.gtag("event", "rfq_error", { ...funnelContext(), form_name: "contact_inquiry", http_status: inquiryHttpStatus, error_kind: error && (error.name === "AbortError" || error.name === "TimeoutError") ? "timeout" : inquiryHttpStatus ? "response_not_confirmed" : "network_error" }); } catch {}
         status.className = "form-status show error";
         status.innerHTML =
           'We could not confirm your submission. Your details are still here. If you have not received a reply, please email <a href="mailto:supplements@weeyar.com">supplements@weeyar.com</a> or <a href="https://wa.me/8613802837662" target="_blank" rel="noopener">contact us on WhatsApp</a>.';
