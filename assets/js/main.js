@@ -476,6 +476,9 @@ document.addEventListener("DOMContentLoaded", () => {
     };
     const explicitRequest = Object.prototype.hasOwnProperty.call(requestMessages, requestedDocumentation) ? requestedDocumentation : "";
     const requestDetails = inquiryForm.querySelector("#contact-details");
+    const purchaseBrief = query.get("purchase_brief");
+    if (purchaseBrief && requestDetails && !requestDetails.value.trim()) requestDetails.value = purchaseBrief.slice(0,2400);
+
     if (!selectedPackaging && explicitRequest && requestDetails && !requestDetails.value.trim()) {
       requestDetails.value = requestMessages[explicitRequest];
       const requestStatus = inquiryForm.querySelector("#request-choice-status");
