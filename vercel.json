@@ -657,6 +657,30 @@
       "source": "/product-detail",
       "destination": "/products",
       "permanent": true
+    },
+    {
+      "source": "/products",
+      "has": [
+        {
+          "type": "query",
+          "key": "id",
+          "value": "daily-probiotic"
+        }
+      ],
+      "destination": "/products/daily-probiotic",
+      "permanent": true
+    },
+    {
+      "source": "/products",
+      "has": [
+        {
+          "type": "query",
+          "key": "id",
+          "value": "electrolyte-powder"
+        }
+      ],
+      "destination": "/products/electrolyte-powder",
+      "permanent": true
     }
   ]
 }
