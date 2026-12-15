@@ -64,7 +64,9 @@ function captureAttribution() {
       window.dataLayer.push(arguments);
     };
   window.gtag("js", new Date());
-  window.gtag("config", measurementId, { send_page_view: true });
+  const analyticsPage = new URL(location.href);
+  analyticsPage.searchParams.delete("purchase_brief");
+  window.gtag("config", measurementId, { send_page_view: true, page_location: analyticsPage.href });
 
   const analyticsScript = document.createElement("script");
   analyticsScript.async = true;
@@ -192,10 +194,11 @@ document.addEventListener("DOMContentLoaded", () => {
     if (/protein/.test(entry) || /Protein Essentials Powder|Clear Whey Protein Sachets/.test(selected)) group = "protein";
     else if (category === "gummies" || /gumm/.test(entry)) group = "gummies";
     else if (category === "liquid drops" || /liquid-drops|drops$/.test(entry)) group = "liquid_drops";
-    else if (category === "capsules" || /capsules|softgels/.test(entry)) group = "capsules";
+    else if (category === "oral strips" || /glutathione-strips/.test(entry)) group = "oral_strips";
+    else if (category === "capsules" || /daily-probiotic|capsules|softgels/.test(entry)) group = "capsules";
     else if (category === "powders" || /powder/.test(entry)) group = "powders";
     else if (isContactPage && entry !== "/contact") group = storage.getItem("inquiry_product_group") || "other";
-    if (!["protein","gummies","liquid_drops","capsules","powders","other"].includes(group)) group = "other";
+    if (!["protein","gummies","liquid_drops","capsules","powders","oral_strips","other"].includes(group)) group = "other";
     return { inquiry_entry_path: publicPath(entry) || "/contact", product_group: group };
   };
 
@@ -236,6 +239,7 @@ document.addEventListener("DOMContentLoaded", () => {
       });
     } else if (href.startsWith("mailto:")) {
       window.gtag("event", "email_click", {
+        ...inquiryContext,
         contact_method: "email",
         link_text: linkText,
         page_path: window.location.pathname,
@@ -274,7 +278,10 @@ document.addEventListener("DOMContentLoaded", () => {
       /(?:^|\/)contact(?:\.html)?(?:[?#]|$)/.test(href) ||
       href === "#quote"
     ) {
-      window.gtag("event", "quote_click", {
+      const intent = new URL(link.href).searchParams.get("request");
+      const eventName = intent === "Ingredients and samples" ? "sample_click" :
+        intent === "Private label and carton" ? "private_label_click" : "quote_click";
+      window.gtag("event", eventName, {
         ...inquiryContext,
         link_text: linkText,
         page_path: window.location.pathname,
