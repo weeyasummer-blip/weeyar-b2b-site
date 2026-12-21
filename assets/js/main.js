@@ -18,7 +18,7 @@ function captureAttribution() {
   let referrer = "";
   try {
     const ref = new URL(document.referrer);
-    if (ref.origin !== url.origin) referrer = ref.origin + ref.pathname;
+    if (ref.origin !== url.origin) referrer = ref.origin;
   } catch (_) {}
   memory = {
     source:
@@ -65,7 +65,7 @@ function captureAttribution() {
     };
   window.gtag("js", new Date());
   const analyticsPage = new URL(location.href);
-  analyticsPage.searchParams.delete("purchase_brief");
+  analyticsPage.search="";analyticsPage.hash="";window.gtag("set",{page_location:analyticsPage.href,page_referrer:captureAttribution().referrer});
   window.gtag("config", measurementId, { send_page_view: true, page_location: analyticsPage.href });
 
   const analyticsScript = document.createElement("script");
@@ -180,7 +180,7 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch { return ""; }
   };
   const isContactPage = /^\/contact(?:\.html)?$/.test(location.pathname);
-  const funnelContext = (link) => {
+  const funnelContext = window.wyContext = (link) => {
     const target = new URL(link ? link.href : location.href, location.href);
     const currentQuery = new URLSearchParams(location.search);
     const referrerPath = publicPath(document.referrer);
@@ -199,7 +199,7 @@ document.addEventListener("DOMContentLoaded", () => {
     else if (category === "powders" || /powder/.test(entry)) group = "powders";
     else if (isContactPage && entry !== "/contact") group = storage.getItem("inquiry_product_group") || "other";
     if (!["protein","gummies","liquid_drops","capsules","powders","oral_strips","other"].includes(group)) group = "other";
-    return { inquiry_entry_path: publicPath(entry) || "/contact", product_group: group };
+    let f=captureAttribution(),src=f.source==='external_referral'?f.referrer:f.source;let channel=/chatgpt|chat\.openai/i.test(src)?'chatgpt':/gemini|claude|perplexity|copilot|deepseek|grok/i.test(src)?'other_ai':/bing/i.test(src)?'bing':/google/i.test(src)?'google':/facebook|instagram|tiktok|linkedin|youtube|twitter|pinterest|x\.com|^fb$|^ig$/i.test(src)?'social':/direct|unknown/i.test(src)?'direct_unknown':'other';return { buyer_channel:channel,inquiry_entry_path: publicPath(entry) || "/contact", product_group: group };
   };
 
   document.addEventListener("click", (event) => {
@@ -208,7 +208,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const href = link.getAttribute("href") || "";
     const linkText = link.textContent.trim().replace(/\s+/g, " ").slice(0, 100);
-    const inquiryContext = funnelContext(link);
+    const inquiryContext = {...funnelContext(link),entry_point:link.closest(".wyBar")?"mobile_bar":link.closest(".wyPicks")?"related":link.closest("[data-purchase-options]")?"purchase":"page"};
     if (/(?:^|\/)contact(?:\.html)?(?:[?#]|$)/.test(href) && !isContactPage) {
       storage.setItem("inquiry_entry_path", inquiryContext.inquiry_entry_path);
       storage.setItem("inquiry_entry_product", new URL(link.href).searchParams.get("product") || "");
@@ -227,7 +227,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (href.includes("tiktok.com/")) {
       window.gtag("event", "social_click", {
         platform: "tiktok",
-        link_url: href,
+        link_url: publicPath(link.href),
         page_path: window.location.pathname,
       });
     } else if (href.includes("wa.me/")) {
@@ -260,9 +260,9 @@ document.addEventListener("DOMContentLoaded", () => {
       href.includes("product-detail.html") ||
       /(?:^|\/)products\//.test(href)
     ) {
-      window.gtag("event", "product_detail_click", {
+      window.gtag("event", link.dataset.rec?"recommendation_click":"product_detail_click", { ...inquiryContext,
         link_text: linkText,
-        link_url: href,
+        link_url: publicPath(link.href),
         page_path: window.location.pathname,
       });
     } else if (
@@ -271,7 +271,7 @@ document.addEventListener("DOMContentLoaded", () => {
     ) {
       window.gtag("event", "product_category_click", {
         link_text: linkText,
-        link_url: href,
+        link_url: publicPath(link.href),
         page_path: window.location.pathname,
       });
     } else if (
@@ -353,19 +353,19 @@ document.addEventListener("DOMContentLoaded", () => {
   if (query.get("utm_source"))
     attributionKeys.forEach((key) => storage.removeItem(key));
   if (!storage.getItem("entry_referrer"))
-    storage.setItem("entry_referrer", document.referrer || "not_available");
+    storage.setItem("entry_referrer",captureAttribution().referrer);
   attributionKeys.forEach((key) => {
     const value = query.get(key);
     if (value) storage.setItem(key, value);
   });
   if (!storage.getItem("landing_page")) {
-    storage.setItem("landing_page", window.location.href);
+    storage.setItem("landing_page", location.origin+location.pathname);
   }
 
   const productHeading = document.querySelector(".pd-grid h1, .detail-copy h1, .new-hero h1");
   if (/^\/products\//.test(window.location.pathname) && productHeading) {
     storage.setItem("source_product", productHeading.textContent.trim());
-    storage.setItem("source_product_page", window.location.href);
+    storage.setItem("source_product_page", location.origin+location.pathname);
     const categoryLabel = document.querySelector(
       ".pd-grid .badge, .detail-copy .eyebrow",
     );
@@ -414,7 +414,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     storage.setItem("source_product", requestedProduct);
     if (!storage.getItem("source_product_page") && document.referrer) {
-      storage.setItem("source_product_page", document.referrer);
+      storage.setItem("source_product_page", publicPath(document.referrer));
     }
   }
   if (requestedCategory)
@@ -524,7 +524,7 @@ document.addEventListener("DOMContentLoaded", () => {
       event.preventDefault();
       const submitButton = inquiryForm.querySelector(".submit");
       if (submitButton.disabled) return;
-      const formData = new FormData(inquiryForm);
+      const formData = new FormData(inquiryForm);const more=[document.querySelector("#wyRoute")?.value,document.querySelector("#wyPack")?.value].filter(Boolean);if(more.length)formData.set("Project Details",formData.get("Project Details")+"\nAdditional preferences: "+more.join(" / "));
       formData.set("_replyto", String(formData.get("Email") || "").trim());
       formData.set("email", String(formData.get("Email") || "").trim());
       attributionKeys.forEach((key) => {
@@ -587,16 +587,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
         status.className = "form-status show success";
         status.textContent =
-          "Thank you. Your inquiry has been sent successfully. We will contact you shortly.";
+          "Thank you. Your inquiry was submitted. Thank you.";
         try { if (window.gtag) {
           window.gtag("event", "generate_lead", { ...funnelContext(),
             form_name: "contact_inquiry",
               packaging_type: selectedPackaging ? packagingKey : "not_selected",
-            product_category:
-              formData.get("Product Category") || "not_selected",
-            documentation_request:
-              formData.get("Documentation Request") || "not_selected",
-            source_product: formData.get("source_product") || "not_specified",
+            request_kind: explicitRequest || "general",
           });
         }
         } catch { /* Analytics must not change submission status. */ }
@@ -698,3 +694,75 @@ document.addEventListener('DOMContentLoaded', () => {
   style.textContent='.product-nav-panel{min-width:290px;padding:10px;border-radius:12px}.product-nav-panel a{font-size:15px!important;line-height:1.4;padding:13px 16px!important}.product-nav-panel a:hover,.product-nav-panel a:focus-visible{background:#f5f0ff;border-radius:7px}.product-nav-panel .collection-nav-link{border-top:1px solid #e9e1f2;margin-top:6px;padding-top:18px!important}@media(max-width:1120px){header .links.open .product-nav-panel{min-width:0;width:100%;position:static;box-shadow:none}header .links.open .product-nav-panel a{white-space:normal}}';
   document.head.append(style);
 });
+
+
+document.addEventListener('DOMContentLoaded',()=>{
+const $=s=>document.querySelector(s), all=s=>Array.from(document.querySelectorAll(s))
+const style=document.createElement('style')
+style.textContent='.wyBar{display:none}.wyPicks{max-width:1140px;width:92%;margin:32px auto;padding:22px;border-radius:20px;background:#f8f5ff;color:#241637;box-sizing:border-box}.wyPicks h2{font-size:clamp(22px,3vw,30px);margin:0 0 12px}.wyRows{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0}.wyRows article{display:flex;flex-direction:column;padding:14px;border:1px solid #e7dffa;background:white;border-radius:14px}.wyRows a{font-weight:700;color:#502ca9;display:flex;align-items:center;min-height:44px;font-size:16px}.wyRows label{display:flex;gap:9px;align-items:center;min-height:44px;margin-top:auto;cursor:pointer}.wyRows input{width:21px;height:21px;accent-color:#6943de}.wyPicks p,.wyRows small{font-size:14px;line-height:1.5}.wyPicks .btn{margin:4px 6px 4px 0}.wyBar a{display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:12px;background:#eee9ff;color:#4b299d;font:bold clamp(12px,3.3vw,15px)/1.15 Arial;text-align:center;text-decoration:none}.wyBar a:first-child{background:#6742dc;color:white}.wyBar a:last-child{background:#087855;color:white}@media(max-width:800px){.wyRows{grid-template-columns:1fr}.wyBar{display:grid;grid-template-columns:1fr 1.32fr 1fr;gap:6px;position:fixed;bottom:0;left:0;right:0;background:white;padding:8px 9px;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:950;box-shadow:0 -3px 18px #26144318}.wyDetail .mobile-conversion-bar,.wyDetail .wa{display:none!important}.wyDetail{padding-bottom:calc(78px + env(safe-area-inset-bottom,0px))!important}.wyDetail:focus-within .wyBar{transition:none}html{scroll-padding-bottom:82px}body :is(.btn,.filter,.menu,.view-link,summary){min-height:44px;white-space:normal;box-sizing:border-box}body :is(.view-link,summary){line-height:1.4;padding-block:11px}body .view-link{display:inline-flex;align-items:center}body :is(input,select,textarea){font-size:16px!important;max-width:100%;box-sizing:border-box}body :is(main,article,section,footer,.form){overflow-wrap:anywhere;min-width:0}body :is(.actions,.form,.purchase-grid,.container,.detail-v2-grid,.pd-grid)>*{min-width:0;max-width:100%}body main img:not(.logo){max-width:100%;object-fit:contain}body #inquiry{grid-template-columns:minmax(0,1fr)}body .catalog-card h3{font-size:19px!important;line-height:1.25}body .wyPicks{padding:15px}header .nav{gap:6px!important}header .nav>.menu{min-width:44px!important;padding:0!important}header .nav>.btn{max-width:calc(100% - 158px)!important;padding:7px!important;font-size:12px!important;line-height:1.15!important}body #quote{scroll-margin-top:90px}}'
+document.head.append(style)
+let pics=all('main img:not(.logo),article img')
+pics.forEach((img,i)=>{img.decoding='async';if(!i){img.loading='eager';img.setAttribute('fetchpriority','high')}else if(i>2&&!img.hasAttribute('loading')&&img.getBoundingClientRect().top>innerHeight)img.loading='lazy'})
+const id=location.pathname.replace(/^\/products\//,'').replace(/\.html$|\/$/,'')
+const form=$('#inquiry'),params=new URLSearchParams(location.search)
+if(form){
+ let qty=$('#contact-quantity'),note=$('#contact-details'),opts=$('.optional-details')
+ if(/^\d{1,8}$/.test(params.get('units'))) {qty.value=params.get('units');opts.open=true}
+ const opened=()=>{window.gtag?.('event','inquiry_form_open',window.wyContext?.());obs?.disconnect()}
+ let obs
+ if('IntersectionObserver' in window){obs=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting))opened()});obs.observe(form)}else opened()
+ let invalid=false
+ form.addEventListener('invalid',()=>{if(!invalid)window.gtag?.('event','rfq_error',{...window.wyContext?.(),error_type:'validation'});invalid=true;setTimeout(()=>invalid=false,300)},true)
+ form.querySelectorAll('[data-request-choice]').forEach(btn=>btn.addEventListener('click',()=>{
+ let key=btn.dataset.requestChoice
+ window.gtag?.('event',key==='sample'?'sample_click':key==='label'?'private_label_click':'quote_click',{...window.wyContext?.(),entry_point:'form'})
+ if(params.has('purchase_brief')&&/^(Please quote|Please send)/.test(note.value)&&note.value.includes('https://weeyar.com/products/')){
+ note.value=[key==='sample'?'Please quote samples and delivery charges.':key==='label'?'Please quote private label options.':'Please quote tier prices, minimums and freight.',...note.value.split('\n').slice(1)].join('\n')
+ if(key==='label')note.value=note.value.replace(/^Route: .*$/m,'Route: Private label')
+ note.dispatchEvent(new Event('input',{bubbles:true}))
+ }
+}))
+ return
+}
+if(!/^\/products\//.test(location.pathname))return
+const db={"googeer-herbal-spray-plus":["GOOGEER Herbal Spray Plus","Sprays","30 ml spray bottle with tree-pattern retail carton"],"berberine-yerba-mate-drink-mix":["Berberine & Yerba Mate Drink Mix","Powders","10 sticks × 6 g"],"glutathione-liquid-drops":["Glutathione Liquid Drops","Liquid Drops","60 ml dropper bottle with carton"],"herbal-cleanse-liquid-drops":["Herbal Cleanse Liquid Drops","Liquid Drops","30 ml green-label dropper bottle"],"herbal-patrol-liquid-drops":["Herbal Patrol Liquid Drops","Liquid Drops","30 ml turquoise-label dropper bottle"],"beauty-hydration-electrolyte-sticks":["Beauty & Hydration Electrolyte Sticks","Powders","15 strawberry-yuzu stick packs per pouch"],"myo-d-chiro-inositol-powder-sticks":["Myo & D-Chiro Inositol Powder Sticks","Powders","20 peach-flavored sticks × 3.5 g"],"cortisol-health-myo-inositol-capsules":["Cortisol-Health & Myo-Inositol Capsule Options","Capsules","Two formula references"],"protein-essentials-powder":["Protein Essentials Powder","Powders","600 g strawberry-flavored pouch reference"],"ginger-variety-lollipops":["Ginger Variety Lollipops","Other Formats","21 individually wrapped pops per pouch reference"],"clear-whey-protein-sachets":["Clear Whey Protein Sachets","Powders","9-sachet assorted sampler box reference"],"feminine-balance-capsules":["Feminine Balance Capsules","Capsules","60 capsules in a bottle with retail carton"],"nad-resveratrol-capsules":["NAD+ & Resveratrol Capsules","Capsules","60 capsules per bottle reference"],"beetroot-capsules":["Beetroot Capsules","Capsules","60 capsules per bottle reference"],"chlorella-zeolite-liquid-drops":["Chlorella & Zeolite Liquid Drops","Liquid Drops","60 ml dropper bottle with carton"],"glucosamine-chondroitin-gummies":["Glucosamine & Chondroitin Gummies","Gummies","90 gummies per bottle reference"],"fiber-gummies":["Fiber Gummies","Gummies","90 gummies per bottle"],"moringa-capsules":["Moringa Leaf Capsules","Capsules","120-capsule packaging reference"],"saw-palmetto-capsules":["Saw Palmetto Capsules","Capsules","100 capsules per bottle reference"],"iron-bisglycinate-softgels":["Iron Bisglycinate Softgels","Softgels","90 softgels per bottle reference"],"multi-collagen-powder":["Multi Collagen Powder","Powders","Resealable pouch"],"vitamin-c-effervescent":["Vitamin C Effervescent Tablets","Effervescent Tablets","20 tablets / tube"],"apple-cider-vinegar-gummies-60":["Apple Cider Vinegar Gummies - 60 Count","Gummies","60 gummies per bottle"],"pumpkin-seed-oil-drops":["Pumpkin Seed Oil Liquid Drops","Liquid Drops","30 ml dropper bottle with carton"],"mullein-herbal-drops":["Mullein Herbal Blend Drops","Liquid Drops","60 ml dropper bottle with carton"],"cordyceps-herbal-drops":["Cordyceps Herbal Blend Drops","Liquid Drops","30 ml dropper bottle with carton"],"respiratory-herbal-spray":["Respiratory Herbal Spray","Sprays","30 ml spray bottle with carton"],"creatine-gummies":["Creatine Gummies","Gummies","80 gummies per bottle"],"vitamin-d3-k2":["Vitamin D3 + K2 Capsules","Capsules","120 capsules per bottle"],"melatonin-slumber-gummies":["Melatonin Slumber Gummies","Gummies","Please confirm pack size"],"aged-garlic-softgels":["Aged Odorless Garlic Softgels","Softgels","Please confirm pack size"],"sleep-support-gummies":["Sleep Support Gummies","Gummies","Please confirm pack size"],"vitamin-b12-tablets":["Vitamin B12 Fast-Dissolve Tablets","Tablets","Please confirm pack size"],"liver-detox-drops":["Artichoke & Dandelion Herbal Drops","Liquid Drops","Please confirm pack size"],"tanning-gummies":["Tanning Beauty Gummies","Gummies","Please confirm pack size"],"slippery-elm-drops":["Slippery Elm Herbal Drops","Liquid Drops","Please confirm pack size"],"lymphatic-drainage-drops":["Lymphatic Drainage Herbal Drops","Liquid Drops","Please confirm pack size"],"apple-cider-vinegar":["Apple Cider Vinegar Gummies - 30 Count","Gummies","30 gummies per bottle"],"multi-collagen-gummies":["Hydrolyzed Multi-Collagen Gummies","Gummies","Peach • confirm count"],"tart-cherry-gummies":["Tart Cherry Gummies","Gummies","Please confirm pack size"],"omega-3-fish-oil":["Omega-3 Fish Oil Softgels","Softgels","Please confirm pack size"],"vitamin-b-complex-capsules":["Vitamin B-Complex Capsules","Capsules","60-count bottle"],"multivitamin-gummies":["Multivitamin Gummies","Gummies","60-count bottle"],"liposomal-vitamin-c-tablets":["Liposomal Vitamin C Tablets","Tablets","Please confirm pack size"],"vitamin-b-complex-drops":["Vitamin B Complex Liquid Drops","Liquid Drops","60 ml"],"liposomal-vitamin-c-drops":["Liposomal Vitamin C Drops","Liquid Drops","60 ml"],"blood-sugar-blend-capsules":["Blood Sugar Blend Capsules","Capsules","Please confirm pack size"],"calm-mood-gummies":["Light Mood Gummies","Gummies","Please confirm pack size"],"womens-balance-gummies":["Women's Balance Gummies","Gummies","Please confirm pack size"],"magnesium-glycinate-gummies":["Magnesium Glycinate Gummies","Gummies","60 gummies / bottle reference"],"maca-liquid-drops":["Maca Complex Liquid Drops","Liquid Drops","Please confirm pack size"],"milk-thistle-drops":["Milk Thistle Herbal Drops","Liquid Drops","Please confirm pack size"],"sleep-spray":["Nighttime Wellness Spray","Sprays","Please confirm pack size"],"womens-probiotic":["V-Balance Women's Probiotic","Capsules","30 capsules / bottle"],"daily-probiotic":["Daily Probiotic Capsules","Capsules","60 capsules / bottle"],"creatine-hydration":["Creatine Hydration Powder","Powders","Please confirm pack size"],"slippery-elm-powder":["Slippery Elm Bark Powder","Powders","Please confirm pack size"],"glutathione-strips":["Glutathione Oral Strips","Oral Strips","7 strips / box"],"slim-gut-probiotic":["Slim & Gut Probiotic Powder","Powders","7-piece box"],"shilajit-gummies":["Himalayan Shilajit Gold Gummies","Gummies","Please confirm pack size"],"electrolyte-powder":["Lemonade Electrolyte Drink Mix","Powders","Please confirm pack size"],"digestive-comfort-drops":["Liposomal Cutting Drops – Mango Dragonfruit","Liquid Drops","30 ml"],"cutting-drops":["Liposomal Cutting Drops – Mango Dragonfruit","Liquid Drops","30 ml",true],"magnesium-glycinate":["Magnesium Glycinate Capsules","Capsules","Please confirm pack size",true],"melatonin-complex":["Melatonin Complex","Capsules","Please confirm pack size",true]}
+if(!Object.hasOwnProperty.call(db,id))return
+const [name,format,pack]=db[id],path='/products/'+id,box=$('[data-purchase-options]')
+const groups=['creatine-gummies creatine-hydration electrolyte-powder clear-whey-protein-sachets beauty-hydration-electrolyte-sticks protein-essentials-powder beetroot-capsules tart-cherry-gummies','multi-collagen-gummies multi-collagen-powder beauty-hydration-electrolyte-sticks glutathione-strips glutathione-liquid-drops tanning-gummies','daily-probiotic womens-probiotic slim-gut-probiotic fiber-gummies slippery-elm-powder slippery-elm-drops','magnesium-glycinate-gummies magnesium-glycinate calm-mood-gummies sleep-support-gummies melatonin-complex melatonin-slumber-gummies sleep-spray','womens-probiotic feminine-balance-capsules myo-d-chiro-inositol-powder-sticks cortisol-health-myo-inositol-capsules womens-balance-gummies iron-bisglycinate-softgels','vitamin-c-effervescent liposomal-vitamin-c-tablets liposomal-vitamin-c-drops multivitamin-gummies vitamin-b-complex-capsules vitamin-b-complex-drops vitamin-b12-tablets vitamin-d3-k2','apple-cider-vinegar apple-cider-vinegar-gummies-60 fiber-gummies digestive-comfort-drops','mullein-herbal-drops respiratory-herbal-spray googeer-herbal-spray-plus slippery-elm-drops','milk-thistle-drops liver-detox-drops chlorella-zeolite-liquid-drops herbal-cleanse-liquid-drops herbal-patrol-liquid-drops']
+const score=k=>groups.reduce((v,s)=>v+(s.split(' ').includes(id)&&s.split(' ').includes(k)?9:0),0)+(db[k][1]===format?4:0)+k.split('-').filter(w=>w.length>3&&id.split('-').includes(w)).length*6
+const picks=Object.keys(db).filter(k=>k!==id&&!db[k][3]).sort((a,b)=>score(b)-score(a)).slice(0,3)
+all('a[href*="contact?product="]').forEach(a=>{
+ const q=new URL(a.href).searchParams, req=q.get('request')||''
+ if(a.dataset.action||q.has('packaging')||q.has('purchase_brief')||req&&!/sample|quote breakdown/i.test(req))return
+ a.dataset.wy=/sample/i.test(req)?'sample':'quote'
+})
+let section=document.createElement('section');section.className='wyPicks'
+section.innerHTML='<h2>Compare related products</h2><p>Include other products with your request for '+name+'. Ask for separate prices or sample costs.</p><div class="wyRows">'+picks.map(k=>'<article><a data-rec="'+k+'" href="/products/'+k+'">'+db[k][0]+' ↗</a><small>'+db[k][1]+' · '+db[k][2]+'</small><label><input type="checkbox" value="'+k+'"> Include in inquiry</label></article>').join('')+'</div><a class="btn primary" data-wy="quote">Get Quote</a><a class="btn" data-wy="sample">Request Samples</a>'
+;($('main')||document.body).append(section)
+let bar=document.createElement('nav');bar.className='wyBar';bar.setAttribute('aria-label','Product inquiry')
+bar.innerHTML='<a data-wy="quote">Get Quote</a><a data-wy="sample">Request Samples</a><a data-wy="wa" target="_blank" rel="noopener">WhatsApp</a>'
+document.body.append(bar);document.body.classList.add('wyDetail')
+const value=k=>$('[data-purchase-options] [data-field="'+k+'"]')?.value||''
+const wa=all('a[href^="https://wa.me/8613802837662"]').map(a=>[a,new URL(a.href).searchParams.get('text')?.match(/Buying route: ([^\n]+)/)?.[1]])
+function sync(){
+ let extras=all('.wyRows input:checked').map(a=>a.value)
+ let spec=value('pack')||box?.dataset.pack||pack,qty=value('quantity'),route=value('route')||'Please advise'
+ if(!/^[1-9]\d{0,7}$/.test(qty))qty=''
+ let info=[name+' ('+format+')','Pack: '+spec,'https://weeyar.com'+path,...extras.map(k=>'Also quote: '+db[k][0]+' — '+db[k][2]+' https://weeyar.com/products/'+k)]
+ if(value('packaging'))info.push('Packaging: '+value('packaging'))
+ let what=hint=>'https://wa.me/8613802837662?text='+encodeURIComponent(['Hello Weeyar, please confirm pricing and availability.',...info,'Route: '+(hint||route),'Estimated quantity: '+(qty||'Please advise')].join('\n'))
+ for(let [a,hint] of wa)a.href=what(hint)
+ bar.lastElementChild.href=what()
+ all('[data-wy]:not([data-wy="wa"]),[data-purchase-options] [data-action="sample"],[data-purchase-options] [data-action="quote"],[data-purchase-options] [data-action="label"]').forEach(a=>{
+ let action=a.dataset.wy||a.dataset.action,sample=action==='sample',label=action==='label'
+ let brief=[sample?'Please quote samples and delivery charges.':label?'Please quote private label options.':'Please quote tier prices, minimums and freight.',...info,'Route: '+(label?'Private label':route)].join('\n')
+ a.href='/contact?'+new URLSearchParams({product:name,category:format,units:qty,request:sample?'Ingredients and samples':label?'Private label and carton':'Quote breakdown',purchase_brief:brief})+'#quote'
+ })
+ section.querySelector('a[data-wy]').textContent=extras.length?'Get Quote ('+(1+extras.length)+' products)':'Get Quote'
+}
+window.gtag?.('event','view_item',{...window.wyContext?.(),items:[{item_id:id,item_name:name,item_category:format}]})
+document.addEventListener('input',sync);document.addEventListener('change',sync);window.addEventListener('pageshow',sync);setTimeout(sync,0)
+sync()
+})
+
+
