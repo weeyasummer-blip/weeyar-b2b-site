@@ -200,7 +200,7 @@ document.addEventListener("DOMContentLoaded", () => {
     else if (category === "powders" || /powder/.test(entry)) group = "powders";
     else if (isContactPage && entry !== "/contact") group = storage.getItem("inquiry_product_group") || "other";
     if (!["probiotics","protein","gummies","liquid_drops","capsules","powders","oral_strips","other"].includes(group)) group = "other";
-    let f=captureAttribution(),src=f.source==='external_referral'?f.referrer:f.source;let channel=/chatgpt|chat\.openai/i.test(src)?'chatgpt':/gemini|claude|perplexity|copilot|deepseek|grok/i.test(src)?'other_ai':/bing/i.test(src)?'bing':/google/i.test(src)?'google':/facebook|instagram|tiktok|linkedin|youtube|twitter|pinterest|x\.com|^fb$|^ig$/i.test(src)?'social':/direct|unknown/i.test(src)?'direct_unknown':'other';return { purchase_route:["stock","neutral","relabel","brand","custom"].find(r=>r===target.searchParams.get("route_id")||r===currentQuery.get("route_id"))||"unspecified", buyer_channel:channel,inquiry_entry_path: publicPath(entry) || "/contact", product_group: group };
+    let f=captureAttribution(),src=f.source==='external_referral'?f.referrer:f.source;let channel=/chatgpt|chat\.openai/i.test(src)?'chatgpt':/gemini|claude|perplexity|copilot|deepseek|grok/i.test(src)?'other_ai':/bing/i.test(src)?'bing':/google/i.test(src)?'google':/facebook|instagram|tiktok|linkedin|youtube|twitter|pinterest|x\.com|^fb$|^ig$/i.test(src)?'social':/direct|unknown/i.test(src)?'direct_unknown':'other';const intentKey = target.searchParams.get("request") || currentQuery.get("request"); return { entry_intent: intentKey==="Ingredients and samples"?"sample":intentKey==="Private label and carton"?"private_label":intentKey==="Quote breakdown"?"quote":"other", purchase_route:["stock","neutral","relabel","brand","custom"].find(r=>r===target.searchParams.get("route_id")||r===currentQuery.get("route_id"))||"unspecified", buyer_channel:channel,inquiry_entry_path: publicPath(entry) || "/contact", product_group: group };
   };
 
   document.addEventListener("click", (event) => {
@@ -589,7 +589,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         status.className = "form-status show success";
         status.textContent =
-          "Thank you. Your inquiry was submitted. Thank you.";
+          "Thank you. Your inquiry was submitted.";
         try { if (window.gtag) {
           window.gtag("event", "generate_lead", { ...funnelContext(),
             form_name: "contact_inquiry",
