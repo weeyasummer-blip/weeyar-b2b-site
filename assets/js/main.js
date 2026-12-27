@@ -191,14 +191,15 @@ document.addEventListener("DOMContentLoaded", () => {
     const category = (target.searchParams.get("category") || currentQuery.get("category") || (isContactPage && entry !== "/contact" ? storage.getItem("source_product_category") : "") || "").toLowerCase();
     const selected = target.searchParams.get("product") || currentQuery.get("product") || "";
     let group = "other";
-    if (/protein/.test(entry) || /Protein Essentials Powder|Clear Whey Protein Sachets/.test(selected)) group = "protein";
+    if (category === "probiotics" || /\/collections\/gut-health-probiotics\/?$/.test(entry)) group = "probiotics";
+    else if (/protein/.test(entry) || /Protein Essentials Powder|Clear Whey Protein Sachets/.test(selected)) group = "protein";
     else if (category === "gummies" || /gumm/.test(entry)) group = "gummies";
     else if (category === "liquid drops" || /liquid-drops|drops$/.test(entry)) group = "liquid_drops";
     else if (category === "oral strips" || /glutathione-strips/.test(entry)) group = "oral_strips";
     else if (category === "capsules" || /daily-probiotic|capsules|softgels/.test(entry)) group = "capsules";
     else if (category === "powders" || /powder/.test(entry)) group = "powders";
     else if (isContactPage && entry !== "/contact") group = storage.getItem("inquiry_product_group") || "other";
-    if (!["protein","gummies","liquid_drops","capsules","powders","oral_strips","other"].includes(group)) group = "other";
+    if (!["probiotics","protein","gummies","liquid_drops","capsules","powders","oral_strips","other"].includes(group)) group = "other";
     let f=captureAttribution(),src=f.source==='external_referral'?f.referrer:f.source;let channel=/chatgpt|chat\.openai/i.test(src)?'chatgpt':/gemini|claude|perplexity|copilot|deepseek|grok/i.test(src)?'other_ai':/bing/i.test(src)?'bing':/google/i.test(src)?'google':/facebook|instagram|tiktok|linkedin|youtube|twitter|pinterest|x\.com|^fb$|^ig$/i.test(src)?'social':/direct|unknown/i.test(src)?'direct_unknown':'other';return { purchase_route:["stock","neutral","relabel","brand","custom"].find(r=>r===target.searchParams.get("route_id")||r===currentQuery.get("route_id"))||"unspecified", buyer_channel:channel,inquiry_entry_path: publicPath(entry) || "/contact", product_group: group };
   };
 
