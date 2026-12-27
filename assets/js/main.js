@@ -199,7 +199,7 @@ document.addEventListener("DOMContentLoaded", () => {
     else if (category === "powders" || /powder/.test(entry)) group = "powders";
     else if (isContactPage && entry !== "/contact") group = storage.getItem("inquiry_product_group") || "other";
     if (!["protein","gummies","liquid_drops","capsules","powders","oral_strips","other"].includes(group)) group = "other";
-    let f=captureAttribution(),src=f.source==='external_referral'?f.referrer:f.source;let channel=/chatgpt|chat\.openai/i.test(src)?'chatgpt':/gemini|claude|perplexity|copilot|deepseek|grok/i.test(src)?'other_ai':/bing/i.test(src)?'bing':/google/i.test(src)?'google':/facebook|instagram|tiktok|linkedin|youtube|twitter|pinterest|x\.com|^fb$|^ig$/i.test(src)?'social':/direct|unknown/i.test(src)?'direct_unknown':'other';return { buyer_channel:channel,inquiry_entry_path: publicPath(entry) || "/contact", product_group: group };
+    let f=captureAttribution(),src=f.source==='external_referral'?f.referrer:f.source;let channel=/chatgpt|chat\.openai/i.test(src)?'chatgpt':/gemini|claude|perplexity|copilot|deepseek|grok/i.test(src)?'other_ai':/bing/i.test(src)?'bing':/google/i.test(src)?'google':/facebook|instagram|tiktok|linkedin|youtube|twitter|pinterest|x\.com|^fb$|^ig$/i.test(src)?'social':/direct|unknown/i.test(src)?'direct_unknown':'other';return { purchase_route:["stock","neutral","relabel","brand","custom"].find(r=>r===target.searchParams.get("route_id")||r===currentQuery.get("route_id"))||"unspecified", buyer_channel:channel,inquiry_entry_path: publicPath(entry) || "/contact", product_group: group };
   };
 
   document.addEventListener("click", (event) => {
@@ -207,7 +207,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!link || !window.gtag) return;
 
     const href = link.getAttribute("href") || "";
-    const linkText = link.textContent.trim().replace(/\s+/g, " ").slice(0, 100);
+    const linkText = href.startsWith("mailto:")||href.includes("wa.me/") ? "direct_contact" : link.textContent.trim().replace(/\s+/g, " ").slice(0, 100);
     const inquiryContext = {...funnelContext(link),entry_point:link.closest(".wyBar")?"mobile_bar":link.closest(".wyPicks")?"related":link.closest("[data-purchase-options]")?"purchase":"page"};
     if (/(?:^|\/)contact(?:\.html)?(?:[?#]|$)/.test(href) && !isContactPage) {
       storage.setItem("inquiry_entry_path", inquiryContext.inquiry_entry_path);
@@ -279,6 +279,7 @@ document.addEventListener("DOMContentLoaded", () => {
       href === "#quote"
     ) {
       const intent = new URL(link.href).searchParams.get("request");
+      if (!intent && !link.dataset.wy && !link.dataset.action && !new URL(link.href).search && href !== "#quote" && link.closest("header,footer,nav")) return;
       const eventName = intent === "Ingredients and samples" ? "sample_click" :
         intent === "Private label and carton" ? "private_label_click" : "quote_click";
       window.gtag("event", eventName, {
@@ -712,7 +713,7 @@ if(form){
  let obs
  if('IntersectionObserver' in window){obs=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting))opened()});obs.observe(form)}else opened()
  let invalid=false
- form.addEventListener('invalid',()=>{if(!invalid)window.gtag?.('event','rfq_error',{...window.wyContext?.(),error_type:'validation'});invalid=true;setTimeout(()=>invalid=false,300)},true)
+ form.addEventListener('invalid',()=>{if(!invalid)window.gtag?.('event','rfq_error',{...window.wyContext?.(),error_kind:'validation'});invalid=true;setTimeout(()=>invalid=false,300)},true)
  form.querySelectorAll('[data-request-choice]').forEach(btn=>btn.addEventListener('click',()=>{
  let key=btn.dataset.requestChoice
  window.gtag?.('event',key==='sample'?'sample_click':key==='label'?'private_label_click':'quote_click',{...window.wyContext?.(),entry_point:'form'})
@@ -733,6 +734,7 @@ const score=k=>groups.reduce((v,s)=>v+(s.split(' ').includes(id)&&s.split(' ').i
 const picks=Object.keys(db).filter(k=>k!==id&&!db[k][3]).sort((a,b)=>score(b)-score(a)).slice(0,3)
 all('a[href*="contact?product="]').forEach(a=>{
  const q=new URL(a.href).searchParams, req=q.get('request')||''
+ if(a.closest("header,footer,nav") && a.textContent.trim()==="Contact")return
  if(a.dataset.action||q.has('packaging')||q.has('purchase_brief')||req&&!/sample|quote breakdown/i.test(req))return
  a.dataset.wy=/sample/i.test(req)?'sample':'quote'
 })
@@ -750,13 +752,16 @@ function sync(){
  if(!/^[1-9]\d{0,7}$/.test(qty))qty=''
  let info=[name+' ('+format+')','Pack: '+spec,'https://weeyar.com'+path,...extras.map(k=>'Also quote: '+db[k][0]+' — '+db[k][2]+' https://weeyar.com/products/'+k)]
  if(value('packaging'))info.push('Packaging: '+value('packaging'))
+ const routeId=['unspecified','stock','neutral','relabel','brand','custom'][$('[data-purchase-options] [data-field=route]')?.selectedIndex||0]
+ if(box?.dataset.prompt)info.push(box.dataset.prompt)
+ if(id==='creatine-gummies')info.push('Confirm creatine monohydrate per four gummies, Supplement Facts and available finished-lot results.')
  let what=hint=>'https://wa.me/8613802837662?text='+encodeURIComponent(['Hello Weeyar, please confirm pricing and availability.',...info,'Route: '+(hint||route),'Estimated quantity: '+(qty||'Please advise')].join('\n'))
  for(let [a,hint] of wa)a.href=what(hint)
  bar.lastElementChild.href=what()
  all('[data-wy]:not([data-wy="wa"]),[data-purchase-options] [data-action="sample"],[data-purchase-options] [data-action="quote"],[data-purchase-options] [data-action="label"]').forEach(a=>{
  let action=a.dataset.wy||a.dataset.action,sample=action==='sample',label=action==='label'
- let brief=[sample?'Please quote samples and delivery charges.':label?'Please quote private label options.':'Please quote tier prices, minimums and freight.',...info,'Route: '+(label?'Private label':route)].join('\n')
- a.href='/contact?'+new URLSearchParams({product:name,category:format,units:qty,request:sample?'Ingredients and samples':label?'Private label and carton':'Quote breakdown',purchase_brief:brief})+'#quote'
+ let brief=[sample?'Please quote samples and delivery charges.':label?'Please quote private label options.':'Please quote tier prices, minimums and freight.',...(label?info.filter(v=>!v.startsWith('Packaging: ')&&v!==box?.dataset.prompt):info),'Route: '+(label?'Private label':route)].join('\n')
+ a.href='/contact?'+new URLSearchParams({product:name,category:format,route_id:label?"brand":routeId,units:qty,request:sample?'Ingredients and samples':label?'Private label and carton':'Quote breakdown',purchase_brief:brief})+'#quote'
  })
  section.querySelector('a[data-wy]').textContent=extras.length?'Get Quote ('+(1+extras.length)+' products)':'Get Quote'
 }
