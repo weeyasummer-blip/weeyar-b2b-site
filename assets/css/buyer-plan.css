@@ -1,0 +1,12 @@
+#wyPlan,.wyGuide{max-width:1120px;margin:32px auto;padding:clamp(16px,3vw,34px);background:#f8f6ff;color:#251945;border:1px solid #e3daf9;border-radius:24px;scroll-margin-top:110px;overflow-wrap:anywhere;text-align:left}
+#wyPlan h2,.wyGuide h2{font-size:clamp(22px,3vw,32px);line-height:1.25;margin:0 0 14px}
+#wyPlan .purchase-grid,.wyCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px;margin:18px 0}
+#wyPlan label,.wyCards a{display:grid;gap:6px;font-weight:650;min-width:0}
+#wyPlan select,#wyPlan input{width:100%;min-width:0;font:400 16px system-ui;padding:10px;min-height:48px;border:1px solid #cec2ec;border-radius:10px;color:#211839;background:white}
+#wyPlan .actions{display:flex;flex-wrap:wrap;gap:10px}
+#wyPlan .btn,.wyStart,.wyCards a{min-height:46px;max-width:100%;white-space:normal;line-height:1.35}
+.wyStart{display:inline-flex;align-items:center;font-weight:700;color:#5836bc;text-decoration:underline;scroll-margin-top:110px}
+.wyCards a{padding:18px;background:white;border-radius:14px;color:#4f29ba;border:1px solid #e9defe}
+.wyCards small{font-size:15px;font-weight:400;color:#494562}
+.wyGuide h2{scroll-margin-top:110px}.wyGuide p,#wyPlan p{line-height:1.55;margin:12px 0;font-size:16px}
+@media(max-width:600px){#wyPlan .actions .btn{width:100%;justify-content:center;padding:13px 8px}#wyPlan{margin:20px 10px}.wyGuide{margin:12px 8px 96px}.wyGuide h1{font-size:32px;line-height:1.15}}

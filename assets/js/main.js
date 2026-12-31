@@ -752,16 +752,22 @@ function sync(){
  let spec=value('pack')||box?.dataset.pack||pack,qty=value('quantity'),route=value('route')||'Please advise'
  if(!/^[1-9]\d{0,7}$/.test(qty))qty=''
  let info=[name+' ('+format+')','Pack: '+spec,'https://weeyar.com'+path,...extras.map(k=>'Also quote: '+db[k][0]+' — '+db[k][2]+' https://weeyar.com/products/'+k)]
+ if(value('formula'))info.push('Web reference: '+id,'Formula: '+value('formula'),'Container requested for review: '+value('container'))
+ if(qty)info.push('Estimated packs: '+qty)
  if(value('packaging'))info.push('Packaging: '+value('packaging'))
  const routeId=['unspecified','stock','neutral','relabel','brand','custom'][$('[data-purchase-options] [data-field=route]')?.selectedIndex||0]
  if(box?.dataset.prompt)info.push(box.dataset.prompt)
  if(id==='creatine-gummies')info.push('Confirm creatine monohydrate per four gummies, Supplement Facts and available finished-lot results.')
- let what=hint=>'https://wa.me/8613802837662?text='+encodeURIComponent(['Hello Weeyar, please confirm pricing and availability.',...info,'Route: '+(hint||route),'Estimated quantity: '+(qty||'Please advise')].join('\n'))
+ let mail=box?.querySelector('[data-action=email]')
+ if(mail)mail.href='mailto:supplements@weeyar.com?subject='+encodeURIComponent('B2B enquiry: '+name)+'&body='+encodeURIComponent([...info,'Route: '+route,'Destination: '].join('\r\n'))
+ let what=hint=>'https://wa.me/8613802837662?text='+encodeURIComponent(['Hello Weeyar, please confirm pricing and availability.',...info,'Route: '+(hint||route)].join('\n'))
  for(let [a,hint] of wa)a.href=what(hint)
  bar.lastElementChild.href=what()
+ let localWa=box?.querySelector('[data-action=whatsapp]')
+ if(localWa)localWa.href=what()
  all('[data-wy]:not([data-wy="wa"]),[data-purchase-options] [data-action="sample"],[data-purchase-options] [data-action="quote"],[data-purchase-options] [data-action="label"]').forEach(a=>{
  let action=a.dataset.wy||a.dataset.action,sample=action==='sample',label=action==='label'
- let brief=[sample?'Please quote samples and delivery charges.':label?'Please quote private label options.':'Please quote tier prices, minimums and freight.',...(label?info.filter(v=>!v.startsWith('Packaging: ')&&v!==box?.dataset.prompt):info),'Route: '+(label?'Private label':route)].join('\n')
+ let brief=[sample?'Please quote samples and delivery charges.':label?'Please quote private label options.':'Please quote tier prices, minimums and freight.',...(label?[...info.filter(v=>!v.startsWith('Packaging: ')&&v!==box?.dataset.prompt),'Packaging: own branding, confirm compatibility']:info),'Route: '+(label?'Private label':route)].join('\n')
  a.href='/contact?'+new URLSearchParams({product:name,category:format,route_id:label?"brand":routeId,units:qty,request:sample?'Ingredients and samples':label?'Private label and carton':'Quote breakdown',purchase_brief:brief})+'#quote'
  })
  section.querySelector('a[data-wy]').textContent=extras.length?'Get Quote ('+(1+extras.length)+' products)':'Get Quote'
